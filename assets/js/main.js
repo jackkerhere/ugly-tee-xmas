@@ -213,10 +213,16 @@
     bar.classList.toggle("is-on", !!show);
   }
 
+  function songNearEnd(audio, time) {
+    const dur = audio && audio.duration;
+    return isFinite(dur) && dur > 0 && isFinite(time) && time >= dur - 0.35;
+  }
+
   function saveSongTime() {
     const audio = songEl();
     if (!audio || !isFinite(audio.currentTime)) return;
-    storeSet(STORE_TIME, String(audio.currentTime));
+    const t = songNearEnd(audio, audio.currentTime) ? 0 : audio.currentTime;
+    storeSet(STORE_TIME, String(t));
   }
 
   function restoreSongTime() {
@@ -225,11 +231,32 @@
     const saved = parseFloat(storeGet(STORE_TIME) || "");
     if (isFinite(saved) && saved > 0) {
       const apply = () => {
-        try { audio.currentTime = saved; } catch {}
+        const t = songNearEnd(audio, saved) ? 0 : saved;
+        try { audio.currentTime = t; } catch {}
       };
       if (audio.readyState >= 1) apply();
       else audio.addEventListener("loadedmetadata", apply, { once: true });
     }
+  }
+
+  function ensureSongLoops(audio) {
+    if (!audio) return;
+    audio.loop = true;
+    audio.setAttribute("loop", "");
+    if (audio.dataset.loopBound === "1") return;
+    audio.dataset.loopBound = "1";
+    // Fallback if a browser still fires "ended" despite the loop attribute.
+    audio.addEventListener("ended", () => {
+      audio.loop = true;
+      audio.setAttribute("loop", "");
+      try { audio.currentTime = 0; } catch {}
+      if (audio.id === "site-song") storeSet(STORE_TIME, "0");
+      const playResult = audio.play();
+      syncPlayerButtons();
+      if (playResult && typeof playResult.then === "function") {
+        playResult.then(() => syncPlayerButtons()).catch(() => syncPlayerButtons());
+      }
+    });
   }
 
   /* Must be called synchronously from a click/tap handler so iOS Safari
@@ -237,8 +264,7 @@
   function startSongFromGesture() {
     const audio = songEl();
     if (!audio) return;
-    audio.loop = true;
-    audio.setAttribute("loop", "");
+    ensureSongLoops(audio);
     if (storeGet(STORE_MUTED) === "1") audio.muted = true;
     restoreSongTime();
     const playResult = audio.play();
@@ -255,6 +281,7 @@
   function tryResumeSong() {
     const audio = songEl();
     if (!audio || !storeOn(STORE_WANT)) return;
+    ensureSongLoops(audio);
     showMuteFab();
     if (storeGet(STORE_MUTED) === "1") audio.muted = true;
     restoreSongTime();
@@ -322,7 +349,7 @@
   function player() {
     const audio = songEl();
     if (!audio) return;
-    audio.loop = true;
+    ensureSongLoops(audio);
     audio.preload = "auto";
     if (storeGet(STORE_MUTED) === "1") audio.muted = true;
 
@@ -1604,6 +1631,7 @@
     carryTokenInLinks();
     personalizeGift();
     player();
+    ensureSongLoops(document.getElementById("tv-background-music"));
     giftGate();
     reveals();
     renderMenu();
