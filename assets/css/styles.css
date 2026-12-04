@@ -224,11 +224,15 @@ h1, h2, h3, .display {
 .page-game { --page-content-width: 44rem; }
 .page-guide, .page-howto { --page-content-width: 52rem; }
 .page-me:has(#me-root .who-gate) { --page-content-width: 54rem; }
+.page-me:has(#me-root .me-subnav) { --page-content-width: 40rem; }
 main { padding-bottom: 4rem; }
 .section {
   max-width: var(--max);
   margin: 0 auto;
   padding: 3.25rem var(--pad) 1.5rem;
+}
+.page-me main.section {
+  max-width: min(var(--max), calc(var(--page-content-width, var(--max)) + 2 * var(--pad)));
 }
 .section-head {
   display: flex;
@@ -913,6 +917,15 @@ body.is-open .gift-screen { pointer-events: none; }
 
 /* Logged-in My page sub-tabs */
 body.has-me-subnav main.section { padding-top: 0.75rem; }
+body.has-me-subnav .hi {
+  align-items: center;
+  text-align: center;
+}
+body.has-me-subnav .hi .who-face-wrap.is-large { margin-inline: auto; }
+body.has-me-subnav .me-lede { text-align: center; margin-inline: auto; }
+body.has-me-subnav .person-card,
+body.has-me-subnav .me-panel .form { margin-left: auto; margin-right: auto; }
+body.has-me-subnav .logout-line { text-align: center; }
 .me-subnav {
   position: sticky;
   top: var(--header-h);
@@ -932,7 +945,7 @@ body.has-me-subnav main.section { padding-top: 0.75rem; }
   gap: 4px;
   width: 100%;
   max-width: 40rem;
-  margin: 0;
+  margin: 0 auto;
   padding: 4px;
   background: var(--cream);
   border: 3px solid #fff;
