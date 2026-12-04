@@ -1692,7 +1692,7 @@
         : "Close the vote anyway? Anyone who has not voted will not cast a ballot."
     });
     bindHostSetup(root, "#host-open-rehearsal", () => a.gameHostOpenRehearsal(ht), "Couldn’t open rehearsal. Try again.", {
-      confirmation: "Start rehearsal? This opens a test lobby with 13 QA elves and ends the current game."
+      confirmation: "Start rehearsal? This opens a test lobby with 14 QA elves and ends the current game."
     });
     bindHostSetup(root, "#host-open-party", () => a.gameHostOpenParty(ht), "Couldn’t open the party lobby. Try again.", {
       confirmation: "End rehearsal and open the party lobby? Test elves will leave the table."
