@@ -590,7 +590,7 @@
 
   const FACE_SLUGS = {
     andrea: 1, brenda: 1, dharshen: 1, "hui-yi": 1, jack: 1, "jian-han": 1,
-    jon: 1, megan: 1, michelle: 1, stuart: 1, thivya: 1, "yen-ting": 1,
+    jon: 1, kimmi: 1, megan: 1, michelle: 1, stuart: 1, thivya: 1, "yen-ting": 1,
     "yi-jia": 1, "zhen-yang": 1
   };
 
