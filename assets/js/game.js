@@ -13,8 +13,13 @@
   let townHallTimer = null;
   let stopPlayerTurnLayout = null;
   let lastSig = "";
+  let playerReadVersion = 0;
+  let playerReadFloor = 0;
+  const pendingPlayerMoves = new WeakSet();
   let hostSetupPending = false;
   let hostStateVersion = 0;
+  let hostReadVersion = 0;
+  let hostReadFloor = 0;
 
   const ROLE_META = {
     grinch: { icon: "💚", name: "Grinch", side: "Bad", portrait: "grinch" },
@@ -390,8 +395,8 @@
       <ol class="howto-steps">
         <li><h3>Setup</h3><p>Open the <a href="game.html">Game tab</a>, sign in, and tap <strong>Join lobby</strong>. Jack hosts. The lobby takes 5 to 15 players and closes when Jack shuffles. The 13-player deck includes two Fruitcakes. The game adds one Citizen at 14 players and two at 15. You see your own card after the shuffle.</p></li>
         <li><h3>Night</h3><p>Start at Night 1. Everyone still in the game makes a private choice on their phone. Submissions are locked. The Grinches steal together; Krampus steals alone; Santa, the Reindeer, the Detective and Mrs Claus do their quiet festive work.</p></li>
-        <li><h3>Morning reveal</h3><p>There is no Morning 1. After Night 1, the first reveal, Town Hall and the first vote happen on Morning 2. The TV tells it like a cliffhanger: someone is on the brink… then BAM, they’re out, or a mysterious rescue saves them. The host advances the story beat by beat. If someone survives a night hit, the reason stays secret. The Tough Grinch and both Fruitcakes can each survive one night hit.</p></li>
-        <li><h3>Day vote</h3><p>Discuss for 3 minutes and 30 seconds, then vote for a player or choose <strong>Spare everyone</strong>. A player with the most votes becomes a ghost immediately, even with an extra life. Everyone stays in if Spare everyone wins, the top vote ties, or no votes are counted. If the Snowman is voted out, they wanted this, they win, and the game continues. Anyone who is out takes a shot or a gachapon capsule. If you close the page or sign out, you stay in the game — sign back in with your PIN.</p></li>
+        <li><h3>Morning reveal</h3><p>There is no Morning 1. After Night 1, the first reveal, Town Hall and the first vote happen on Morning 2. The TV tells it like a cliffhanger: someone is on the brink… then BAM, they’re out, or a mysterious rescue saves them. The host advances the story beat by beat. The TV names Santa if his save alone stops a death. Other reasons for surviving stay secret. The Tough Grinch and both Fruitcakes can each survive one night hit.</p></li>
+        <li><h3>Day vote</h3><p>Discuss for up to 3 minutes and 30 seconds. The host can open voting early. Once voting opens, vote for a player or choose <strong>Spare everyone</strong>. A player with the most votes becomes a ghost immediately, even with an extra life. Everyone stays in if Spare everyone wins, the top vote ties, or no votes are counted. If the Snowman is voted out, they wanted this, they win, and the game continues. Anyone who is out takes a shot or a gachapon capsule. If you close the page or sign out, you stay in the game — sign back in with your PIN.</p></li>
         <li><h3>Ghosts</h3><p>The Ghosts can share one clue each morning about what caused a death. Keep the killer’s name secret. Ghosts can also block a player’s next vote or choose someone to take a shot.</p></li>
         <li><h3>Twists</h3><p>The host can play one power per night and the morning that follows. Play Blizzard before pressing Next at night. The other powers are played in the morning.</p></li>
         <li><h3>How to win</h3><p><strong>Concertorants</strong> win when every Grinch and Krampus is out. <strong>Grinches</strong> win when living Grinches are at least as many as everyone else still alive (Krampus counts as not a Grinch). <strong>Krampus</strong> wins the round if he is the last one standing. He can also earn a personal win by taking out one Grinch and one Concertorant with his own night attacks; that personal win does not end the round. The round continues after a Snowman win too.</p></li>
@@ -578,7 +583,7 @@
       : '<div class="guide-page game-home">' + hubInnerHtml() + "</div>";
     const playRoot = $("#game-play-root", root);
     if (signedIn) {
-      playRoot.insertAdjacentHTML("afterend", '<p class="logout-line"><button class="game-sign-out" type="button">Sign out</button></p>');
+      playRoot.insertAdjacentHTML("afterend", '<p class="logout-line"><a href="how-to-play.html">How to Play</a><a href="guide.html">Character Guide</a><button class="game-sign-out" type="button">Sign out</button></p>');
       const signOut = $(".game-sign-out", root);
       if (ui().logoutGuest) {
         signOut.addEventListener("click", (event) => {
@@ -932,7 +937,9 @@
     if (phase === "shuffled") return { title: "Your role is " + (you.roleName || ROLE_META[you.role]?.name || "listed above") + "." };
     if (phase === "town_hall") return { title: "Town Hall", clock: true };
     if (phase === "reveal" && d.reveal?.mode === "night") return { title: "The next morning" };
-    if (phase === "twist") return { title: "Town hall", note: "Discuss with the village and wait for the host." };
+    if (phase === "twist") return d.reveal?.mode === "post_vote"
+      ? { title: "Voting complete", note: "Wait for the host to start the next night." }
+      : { title: "Town hall", note: "Discuss with the village and wait for the host." };
     return { title: "Reveal in progress", note: "Wait for the host to open the next turn." };
   }
 
@@ -1048,6 +1055,8 @@
       if (lock.disabled) return;
       const choice = selected();
       submitting = true;
+      pendingPlayerMoves.add(root);
+      playerReadFloor = ++playerReadVersion;
       update();
       setStatus(root, "", false);
       try {
@@ -1064,6 +1073,7 @@
       } catch {
         setStatus(root, "Couldn’t lock that in. Try again.", false);
       } finally {
+        pendingPlayerMoves.delete(root);
         submitting = false;
         update();
       }
@@ -1176,6 +1186,7 @@
     const choice = $("#game-action-choice", form);
     const lock = $("#game-lock", form);
     const move = () => choice?.value || form.dataset.defaultMove;
+    let saved = false;
     form.addEventListener("change", (event) => {
       if (event.target === choice) {
         $allC("[data-move]", form).forEach((group) => {
@@ -1192,17 +1203,24 @@
       const target = data.get("target");
       const extra = data.get("extra");
       lock.disabled = true;
+      pendingPlayerMoves.add(root);
+      playerReadFloor = ++playerReadVersion;
       setStatus(root, "", false);
       try {
         const result = action === "vote" && target === SPARE_VOTE
           ? await submit("vote", null, null, SPARE_VOTE)
           : await submit(action, target, extra, data.get("extraText"));
-        if (result?.ok) await refreshPlayer(root, true);
+        if (result?.ok) {
+          saved = true;
+          lock.textContent = "Locked in";
+          await refreshPlayer(root, true);
+        }
         else setStatus(root, result?.message || "Couldn’t lock that in. Try again.", false);
       } catch {
         setStatus(root, "Couldn’t lock that in. Try again.", false);
       } finally {
-        lock.disabled = false;
+        pendingPlayerMoves.delete(root);
+        lock.disabled = saved;
       }
     });
   }
@@ -1223,18 +1241,29 @@
   }
 
   function refreshPlayer(root, force) {
+    if (!force && pendingPlayerMoves.has(root)) return Promise.resolve();
     const a = api();
     if (!a || !token() || !a.gameMe) {
       renderPlayerInto(root, null);
       return Promise.resolve();
     }
-    return a.gameMe(token()).then((d) => {
-      if (!root.isConnected) return;
+    const readVersion = ++playerReadVersion;
+    if (force) playerReadFloor = readVersion;
+    const session = token();
+    const isCurrent = () => root.isConnected && readVersion >= playerReadFloor && token() === session;
+    const showReconnect = () => {
+      if (!isCurrent() || $("#player-reconnect", root)) return;
+      root.insertAdjacentHTML("beforeend",
+        '<p id="player-reconnect" class="form-status" role="status">Reconnecting. Keep this page open.</p>');
+    };
+    return a.gameMe(session).then((d) => {
+      if (!isCurrent()) return;
       if (!d?.ok) {
-        lastSig = "";
-        renderPlayerInto(root, null);
+        showReconnect();
         return;
       }
+      playerReadFloor = readVersion;
+      $("#player-reconnect", root)?.remove();
       if (root.id === "game-play-root" && (!d.dealt || !d.isPlayer)) {
         renderLobby(root);
         return;
@@ -1248,12 +1277,13 @@
       if (!force && sig === lastSig) return;
       lastSig = sig;
       renderPlayerInto(root, d);
-    }).catch(() => {});
+    }).catch(showReconnect);
   }
 
   function renderPlayer(root) {
     if (!root) return;
     lastSig = "";
+    playerReadFloor = ++playerReadVersion;
     root.innerHTML = '<p class="lede player-loading">Opening your role…</p>';
     refreshPlayer(root, true);
     startPoll(() => refreshPlayer(root, false), POLL_PLAYER);
@@ -1376,8 +1406,12 @@
     const ht = hostToken();
     if (!a || !ht || (!force && hostSetupPending)) return Promise.resolve();
     const version = hostStateVersion;
+    const readVersion = ++hostReadVersion;
+    if (force) hostReadFloor = readVersion;
     return Promise.all([a.gameHostState(ht), readHostTvPreview(a, ht)]).then(([d, preview]) => {
-      if (ht !== hostToken() || version !== hostStateVersion || (!force && hostSetupPending)) return;
+      if (!root.isConnected || ht !== hostToken() || version !== hostStateVersion ||
+        readVersion < hostReadFloor || (!force && hostSetupPending)) return;
+      hostReadFloor = readVersion;
       const match = hostTvMatches(d, preview);
       applyHostSnapshot(root, match ? { ...d, tvPreview: preview } : d, force);
     }).catch(() => {});
@@ -1389,6 +1423,7 @@
     button.addEventListener("click", async () => {
       if (hostSetupPending || (confirmation && !global.confirm(confirmation))) return;
       hostSetupPending = true;
+      hostStateVersion += 1;
       const requestingHost = hostToken();
       const hadFocus = document.activeElement === button;
       let keepDisabled = false;
@@ -1400,7 +1435,6 @@
         if (result && result.ok) {
           if (useSnapshot) {
             keepDisabled = true;
-            hostStateVersion += 1;
             const preview = await readHostTvPreview(api(), requestingHost);
             if (requestingHost !== hostToken()) return;
             const next = hostTvMatches(result, preview) ? { ...result, tvPreview: preview } : result;

@@ -1,0 +1,21 @@
+name: Game regressions
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  game:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [biscuit, cocoa, save]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/game.test.cjs
+      - run: npm ci --prefix tests
+      - run: npx --no-install playwright install --with-deps chromium
+        working-directory: tests
+      - run: node tests/mobile-browser.cjs "${{ matrix.scenario }}"

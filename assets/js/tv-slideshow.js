@@ -272,7 +272,12 @@
     if ([5, 6].includes(scene.beatCount)) {
       const story = scene.beatCount === 6 ? comicFor(night, hit)
         : comicStories[(night + hit) % nightStories.length];
-      return illustratedNightStory(story, scene, reveal, name);
+      const panel = illustratedNightStory(story, scene, reveal, name);
+      if (panel && hit > 0 && reveal.beatIndex === 0) {
+        const bridge = "Another story from the same night.";
+        return { ...panel, copy: bridge, cue: bridge + " " + panel.cue };
+      }
+      return panel;
     }
     const story = nightStories[(night + hit) % nightStories.length];
     if (reveal.beatIndex === 0) {

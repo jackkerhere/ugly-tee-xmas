@@ -1,0 +1,7 @@
+{
+  "name": "ugly-tee-mobile-rehearsal",
+  "private": true,
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}

@@ -2168,7 +2168,6 @@ body:has(.guide-character-dialog[open]) { overflow: hidden; }
 }
 .game-player-shell .logout-line { margin: 0.28rem 0 0; }
 .game-player-shell .game-sign-out {
-  min-height: 32px;
   padding: 0.2rem 0.6rem;
   font-size: 0.84rem;
 }
@@ -2572,7 +2571,6 @@ body:has(.player-turn-dialog[open]) { overflow: hidden; }
     .player-card-private, .player-card-turn, .player-turn-open
   ) { margin-block: 0; }
   .game-player-shell .logout-line { margin-top: 0.12rem; line-height: 1; }
-  .game-player-shell .game-sign-out { min-height: 26px; line-height: 1.2; }
   .role-card-name { margin-top: 0.27rem; }
   .role-card-name :is(h1,h2) { font-size: 1.31rem; }
   .role-card-art { padding: 0.24rem; margin-top: 0.34rem; }
@@ -2581,12 +2579,28 @@ body:has(.player-turn-dialog[open]) { overflow: hidden; }
   .role-card-skills { padding-block-start: 0.31rem; }
   :is(.role-card-ability, .role-card-skills) :is(h2,h3) { font-size: 0.8rem; }
   .player-card-skills li { min-height: 1.3rem; padding-block: 0.04rem; }
-  .role-card-skill-note { font-size: 0.73rem; }
-  .role-card-goal { margin-top: 0.34rem; padding-block: 0.27rem; font-size: 0.75rem; }
+  .character-card .role-card-skill-note { font-size: 0.73rem; }
+  .role-card-goal { margin-top: 0.34rem; padding-block: 0.27rem; }
   .character-card .role-card-goal { min-block-size: calc(3lh + 0.54rem); }
   .game-role-card.player-card .player-card-turn {
     margin-top: 0.45rem;
     padding-top: 0.4rem;
   }
   .player-card-turn p { font-size: 0.81rem; }
+}
+
+.game-player-shell .logout-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 0.75rem;
+}
+.game-player-shell .logout-line :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.player-card :is(.role-card-skill-note, .role-card-goal, .player-card-turn p) {
+  font-size: 0.875rem;
 }
